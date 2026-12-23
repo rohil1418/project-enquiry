@@ -43,25 +43,58 @@ export default function EnquiryForm() {
   const [step, setStep] = useState(0);
   const [data, setData] = useState<Enquiry>(emptyEnquiry);
   const [error, setError] = useState("");
-
-const next = () => {
-  if (step === steps.length - 1) return;
-  const result = stepSchemas[step].safeParse(data);
-  if (!result.success) {
-    setError(result.error.issues[0].message);
-    return;
-  }
-  setError("");
-  setStep(step + 1);
-};
-
-const back = () => {
-  setError("");
-  setStep(step - 1);
-};
+  const [website, setWebsite] = useState("");
+  const [sending, setSending] = useState(false);
+  const [refId, setRefId] = useState("");
 
   const update = (key: keyof Enquiry, value: string) =>
     setData((prev) => ({ ...prev, [key]: value }));
+
+  const submit = async () => {
+    setSending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, website }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error);
+      setRefId(json.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const next = () => {
+    if (step === steps.length - 1) {
+      submit();
+      return;
+    }
+    const result = stepSchemas[step].safeParse(data);
+    if (!result.success) {
+      setError(result.error.issues[0].message);
+      return;
+    }
+    setError("");
+    setStep(step + 1);
+  };
+
+  const back = () => {
+    setError("");
+    setStep(step - 1);
+  };
+
+  if (refId) {
+    return (
+      <p className="p-6 text-center">
+        Thank you! Your reference ID is <b className="break-all">{refId}</b>
+      </p>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-6 p-6">
@@ -84,7 +117,7 @@ const back = () => {
         <div className="space-y-4">
           <Options title="Project type" items={projectTypes}
             value={data.projectType} onSelect={(v) => update("projectType", v)} />
-          <textarea className={input} rows={4} placeholder="Describe your project"
+          <textarea className={input} rows={4} placeholder="Describe your project (min 20 characters)"
             value={data.description} onChange={(e) => update("description", e.target.value)} />
         </div>
       )}
@@ -120,15 +153,19 @@ const back = () => {
         </dl>
       )}
 
+      <input className="hidden" tabIndex={-1} autoComplete="off" name="website"
+        value={website} onChange={(e) => setWebsite(e.target.value)} />
+
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
       <div className="flex justify-between">
-        <button type="button" disabled={step === 0} onClick={back}
+        <button type="button" disabled={step === 0 || sending} onClick={back}
           className="rounded-lg border border-gray-400 px-5 py-2 disabled:opacity-40">
           Back
         </button>
-        <button type="button" onClick={next}
-          className="rounded-lg bg-blue-600 px-5 py-2 text-white">
-          {step === steps.length - 1 ? "Submit" : "Next"}
+        <button type="button" disabled={sending} onClick={next}
+          className="rounded-lg bg-blue-600 px-5 py-2 text-white disabled:opacity-40">
+          {sending ? "Sending..." : step === steps.length - 1 ? "Submit" : "Next"}
         </button>
       </div>
     </div>
