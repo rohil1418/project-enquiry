@@ -5,6 +5,7 @@ import {
   budgets, emptyEnquiry, Enquiry, projectTypes,
   services, steps, timelines,
 } from "@/lib/enquiry";
+import { stepSchemas } from "@/lib/validation";
 
 const input = "w-full rounded-lg border border-gray-400 bg-transparent p-3";
 
@@ -41,6 +42,23 @@ function Options({ title, items, value, onSelect }: OptionsProps) {
 export default function EnquiryForm() {
   const [step, setStep] = useState(0);
   const [data, setData] = useState<Enquiry>(emptyEnquiry);
+  const [error, setError] = useState("");
+
+const next = () => {
+  if (step === steps.length - 1) return;
+  const result = stepSchemas[step].safeParse(data);
+  if (!result.success) {
+    setError(result.error.issues[0].message);
+    return;
+  }
+  setError("");
+  setStep(step + 1);
+};
+
+const back = () => {
+  setError("");
+  setStep(step - 1);
+};
 
   const update = (key: keyof Enquiry, value: string) =>
     setData((prev) => ({ ...prev, [key]: value }));
@@ -102,12 +120,13 @@ export default function EnquiryForm() {
         </dl>
       )}
 
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-between">
-        <button type="button" disabled={step === 0} onClick={() => setStep(step - 1)}
+        <button type="button" disabled={step === 0} onClick={back}
           className="rounded-lg border border-gray-400 px-5 py-2 disabled:opacity-40">
           Back
         </button>
-        <button type="button" onClick={() => step < steps.length - 1 && setStep(step + 1)}
+        <button type="button" onClick={next}
           className="rounded-lg bg-blue-600 px-5 py-2 text-white">
           {step === steps.length - 1 ? "Submit" : "Next"}
         </button>
